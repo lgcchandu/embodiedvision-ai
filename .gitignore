@@ -1,0 +1,61 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# IDE configurations
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Testing and coverage
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Machine learning model weights
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+
+# Large datasets
+datasets/raw/
+datasets/processed/
+
+# Training artifacts
+checkpoints/
+runs/
+wandb/
+logs/
+outputs/
+
+# Temporary files
+*.tmp
+*.log
+.cache/
