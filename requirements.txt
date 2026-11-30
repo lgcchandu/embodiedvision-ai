@@ -1,0 +1,42 @@
+# Deep Learning
+torch
+torchvision
+
+# Computer Vision
+opencv-python-headless
+Pillow
+
+# Multimodal Learning
+transformers
+accelerate
+
+# Simulation and Reinforcement Learning
+gymnasium
+minigrid
+stable-baselines3
+
+# Data Processing
+numpy
+pandas
+scipy
+scikit-learn
+
+# Visualization
+matplotlib
+seaborn
+
+# Experiment Tracking
+tensorboard
+tqdm
+
+# Configuration
+PyYAML
+
+# Interactive Research
+jupyter
+ipykernel
+
+# Testing and Code Quality
+pytest
+pytest-cov
+ruff
