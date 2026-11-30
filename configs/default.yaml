@@ -1,0 +1,92 @@
+# EmbodiedVision AI
+# Default Research Experiment Configuration
+
+project:
+  name: embodiedvision-ai
+  version: "0.1.0"
+  seed: 42
+  device: auto
+
+# Simulation Environment
+environment:
+  name: MiniGrid-DoorKey-5x5-v0
+  max_steps: 200
+  render_mode: rgb_array
+  observation_type: image
+
+# Visual Perception Model
+vision_encoder:
+  architecture: cnn
+  input_channels: 3
+  embedding_dim: 128
+  hidden_dim: 256
+  dropout: 0.1
+
+# Multimodal Learning
+multimodal:
+  enabled: false
+  text_embedding_dim: 128
+  fusion_dim: 256
+  fusion_method: concatenation
+
+# Agentic Reasoning
+agent:
+  type: ppo
+  memory_enabled: false
+  memory_capacity: 1000
+  planning_horizon: 5
+
+# Action-Conditioned World Model
+world_model:
+  enabled: false
+  latent_dim: 128
+  hidden_dim: 256
+  prediction_horizon: 5
+  learning_rate: 0.001
+
+# Reinforcement Learning
+training:
+  total_timesteps: 100000
+  learning_rate: 0.0003
+  batch_size: 64
+  n_steps: 2048
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  entropy_coefficient: 0.01
+
+# Experimental Evaluation
+evaluation:
+  episodes: 100
+  seeds: [42, 123, 456, 789, 1024]
+  deterministic: true
+  metrics:
+    - success_rate
+    - cumulative_reward
+    - episode_length
+    - inference_latency
+
+# Ablation Studies
+ablation:
+  enabled: false
+  experiments:
+    - baseline
+    - vision_only
+    - vision_with_memory
+    - multimodal_agent
+    - world_model_agent
+
+# Experiment Tracking
+logging:
+  level: INFO
+  tensorboard: true
+  log_dir: runs/
+  results_dir: results/
+  checkpoint_dir: checkpoints/
+
+# Research Reproducibility
+reproducibility:
+  deterministic_training: true
+  save_config: true
+  save_metrics: true
+  save_environment_info: true
