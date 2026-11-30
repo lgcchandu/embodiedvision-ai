@@ -1,0 +1,227 @@
+name: EmbodiedVision AI Research Experiments
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_episodes:
+        description: Episodes per baseline agent
+        required: true
+        default: "100"
+        type: choice
+        options:
+          - "10"
+          - "50"
+          - "100"
+
+      ppo_timesteps:
+        description: PPO training timesteps
+        required: true
+        default: "102400"
+        type: choice
+        options:
+          - "2048"
+          - "20480"
+          - "102400"
+
+      world_model_epochs:
+        description: World model training epochs
+        required: true
+        default: "10"
+        type: choice
+        options:
+          - "1"
+          - "5"
+          - "10"
+
+permissions:
+  contents: read
+
+jobs:
+  experiments:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      SDL_VIDEODRIVER: dummy
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install research dependencies
+        run: |
+          pip install gymnasium minigrid numpy pandas PyYAML
+          pip install stable-baselines3 matplotlib tensorboard
+          pip install pytest pytest-cov tqdm
+
+      - name: Record experiment environment
+        run: |
+          mkdir -p results
+          python --version > results/python_version.txt
+          pip freeze > results/dependency_versions.txt
+          git rev-parse HEAD > results/commit_hash.txt
+          lscpu > results/hardware_information.txt
+
+      - name: Run automated tests
+        run: |
+          python -m pytest tests/ -v --junitxml=results/test-results.xml
+
+      - name: Benchmark baseline agents
+        run: |
+          python -m evaluation.evaluate_agents \
+            --episodes ${{ inputs.baseline_episodes }} \
+            --seed 30000
+
+      - name: Train PPO vision policy
+        run: |
+          python -m training.train_ppo \
+            --timesteps ${{ inputs.ppo_timesteps }} \
+            --seed 42
+
+      - name: Evaluate trained PPO policy
+        run: |
+          python - <<'PY'
+          import json
+          import numpy as np
+          from pathlib import Path
+          from stable_baselines3 import PPO
+          from agents.ppo_agent import create_ppo_environment
+
+          env = create_ppo_environment(
+              Path("configs/default.yaml"),
+              seed=30000,
+          )
+
+          model = PPO.load(
+              "checkpoints/ppo_seed_42.zip",
+              device="cpu",
+          )
+
+          records = []
+
+          try:
+              for episode in range(100):
+                  seed = 30000 + episode
+                  obs, _ = env.reset(seed=seed)
+
+                  terminated = False
+                  truncated = False
+                  reward_sum = 0.0
+                  steps = 0
+
+                  while not (terminated or truncated):
+                      action, _ = model.predict(
+                          obs,
+                          deterministic=True,
+                      )
+
+                      obs, reward, terminated, truncated, _ = (
+                          env.step(int(action.item()))
+                      )
+
+                      reward_sum += float(reward)
+                      steps += 1
+
+                  records.append({
+                      "seed": seed,
+                      "success": bool(
+                          terminated and reward_sum > 0
+                      ),
+                      "reward": reward_sum,
+                      "steps": steps,
+                  })
+
+              results = {
+                  "episodes": len(records),
+                  "success_rate": float(np.mean([
+                      r["success"] for r in records
+                  ])),
+                  "mean_reward": float(np.mean([
+                      r["reward"] for r in records
+                  ])),
+                  "mean_episode_length": float(np.mean([
+                      r["steps"] for r in records
+                  ])),
+                  "episode_results": records,
+              }
+
+              with open(
+                  "results/ppo_evaluation.json", "w"
+              ) as file:
+                  json.dump(results, file, indent=4)
+
+              print(json.dumps(results, indent=4))
+
+          finally:
+              env.close()
+          PY
+
+      - name: Generate world model training dataset
+        run: |
+          python -m datasets.generate_transitions \
+            --episodes 30 \
+            --seed 42 \
+            --split train
+
+      - name: Generate validation dataset
+        run: |
+          python -m datasets.generate_transitions \
+            --episodes 10 \
+            --seed 10000 \
+            --split validation
+
+      - name: Generate held-out test dataset
+        run: |
+          python -m datasets.generate_transitions \
+            --episodes 10 \
+            --seed 20000 \
+            --split test
+
+      - name: Train action-conditioned world model
+        run: |
+          python -m training.train_world_model \
+            --epochs ${{ inputs.world_model_epochs }} \
+            --batch-size 32 \
+            --seed 42
+
+      - name: Evaluate world model
+        run: |
+          python -m evaluation.evaluate_world_model
+
+      - name: Generate research figures
+        if: always()
+        run: |
+          python -m evaluation.visualize_results
+
+      - name: Upload research results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embodiedvision-research-results
+          path: results/
+          retention-days: 30
+
+      - name: Upload trained model checkpoints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embodiedvision-model-checkpoints
+          path: checkpoints/
+          retention-days: 30
+          if-no-files-found: warn
